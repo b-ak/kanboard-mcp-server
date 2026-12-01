@@ -22,6 +22,7 @@ Tools for a self-hosted Kanboard instance.
 - Use search_tasks with Kanboard filter syntax (e.g. 'status:open assignee:me due:<=today').
 - Use get_task to read the full context (comments, subtasks, attachments) before summarising.
 - Log progress with add_comment; move work across the board with move_task.
+- Attach files with add_attachment: pass the file content base64-encoded (max 5 MB).
 """
 
 

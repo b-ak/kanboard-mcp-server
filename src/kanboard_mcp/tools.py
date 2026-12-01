@@ -396,6 +396,50 @@ def register_tools(mcp: FastMCP, client: KanboardClient) -> None:
             ],
         }
 
+    @mcp.tool(annotations=WRITE)
+    def add_attachment(
+        task_id: TaskId,
+        filename: Annotated[
+            str, Field(min_length=1, description="File name to store it under, with extension")
+        ],
+        content_base64: Annotated[
+            str, Field(min_length=1, description="File content, base64-encoded")
+        ],
+    ) -> dict[str, Any]:
+        """Attach a file to a task from base64-encoded content.
+
+        Encode the file yourself (e.g. a local file read and base64-encoded)
+        and pass the result here; the limit is 5 MB of decoded content. Use
+        get_task's "attachments" list to find the file_id afterwards, or
+        get_task_file to read it back.
+        """
+        # Tools like `base64` wrap output every 76 chars; strip all whitespace first.
+        blob = "".join(content_base64.split())
+        try:
+            raw = base64.b64decode(blob, validate=True)
+        except ValueError as exc:
+            raise ToolError(f"content_base64 is not valid base64: {exc}") from exc
+        if len(raw) > MAX_FILE_BYTES:
+            raise ToolError(f"{filename} is {len(raw)} bytes; the limit is {MAX_FILE_BYTES} bytes")
+        # createTaskFile requires the task's project_id (used for the permission check).
+        project_id = int(kb.get_task(task_id)["project_id"])
+        file_id = kb.require(
+            kb.call(
+                "createTaskFile",
+                project_id=project_id,
+                task_id=task_id,
+                filename=filename,
+                blob=blob,
+            ),
+            "createTaskFile",
+        )
+        return {
+            "file_id": int(file_id),
+            "task_id": task_id,
+            "name": filename,
+            "size_bytes": len(raw),
+        }
+
     @mcp.tool(annotations=READ_ONLY)
     def get_task_file(
         file_id: Annotated[int, Field(gt=0, description="Attachment file_id from get_task")],
