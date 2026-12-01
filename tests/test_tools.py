@@ -183,6 +183,31 @@ def test_get_task_includes_context(fake):
     assert data["due"].startswith("2026-")
 
 
+def test_add_attachment(fake):
+    fake.on("createTaskFile", 12)
+    content = base64.b64encode(b"hello").decode()
+    result = call(fake, "add_attachment", task_id=5, filename="notes.txt", content_base64=content)
+    assert dict(fake.calls)["createTaskFile"] == {
+        "task_id": 5,
+        "filename": "notes.txt",
+        "blob": content,
+    }
+    assert result.data == {"file_id": 12, "task_id": 5, "name": "notes.txt", "size_bytes": 5}
+
+
+def test_add_attachment_rejects_bad_base64(fake):
+    with pytest.raises(ToolError, match="not valid base64"):
+        call(fake, "add_attachment", task_id=5, filename="notes.txt", content_base64="not-base64!")
+    assert "createTaskFile" not in fake.methods()
+
+
+def test_add_attachment_rejects_oversized_file(fake):
+    too_big = base64.b64encode(b"x" * (5 * 1024 * 1024 + 1)).decode()
+    with pytest.raises(ToolError, match="limit is 5242880 bytes"):
+        call(fake, "add_attachment", task_id=5, filename="big.bin", content_base64=too_big)
+    assert "createTaskFile" not in fake.methods()
+
+
 def test_get_task_file_text(fake):
     fake.on("getTaskFile", {"id": "8", "name": "notes.txt", "size": "5", "is_image": "0"})
     fake.on("downloadTaskFile", base64.b64encode(b"hello").decode())

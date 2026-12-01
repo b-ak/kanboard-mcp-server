@@ -396,6 +396,40 @@ def register_tools(mcp: FastMCP, client: KanboardClient) -> None:
             ],
         }
 
+    @mcp.tool(annotations=WRITE)
+    def add_attachment(
+        task_id: TaskId,
+        filename: Annotated[
+            str, Field(min_length=1, description="File name to store it under, with extension")
+        ],
+        content_base64: Annotated[
+            str, Field(min_length=1, description="File content, base64-encoded")
+        ],
+    ) -> dict[str, Any]:
+        """Attach a file to a task from base64-encoded content.
+
+        Encode the file yourself (e.g. a local file read and base64-encoded)
+        and pass the result here; the limit is 5 MB of decoded content. Use
+        get_task's "attachments" list to find the file_id afterwards, or
+        get_task_file to read it back.
+        """
+        try:
+            raw = base64.b64decode(content_base64, validate=True)
+        except ValueError as exc:
+            raise ToolError(f"content_base64 is not valid base64: {exc}") from exc
+        if len(raw) > MAX_FILE_BYTES:
+            raise ToolError(f"{filename} is {len(raw)} bytes; the limit is {MAX_FILE_BYTES} bytes")
+        file_id = kb.require(
+            kb.call("createTaskFile", task_id=task_id, filename=filename, blob=content_base64),
+            "createTaskFile",
+        )
+        return {
+            "file_id": int(file_id),
+            "task_id": task_id,
+            "name": filename,
+            "size_bytes": len(raw),
+        }
+
     @mcp.tool(annotations=READ_ONLY)
     def get_task_file(
         file_id: Annotated[int, Field(gt=0, description="Attachment file_id from get_task")],
