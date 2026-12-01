@@ -413,14 +413,24 @@ def register_tools(mcp: FastMCP, client: KanboardClient) -> None:
         get_task's "attachments" list to find the file_id afterwards, or
         get_task_file to read it back.
         """
+        # Tools like `base64` wrap output every 76 chars; strip all whitespace first.
+        blob = "".join(content_base64.split())
         try:
-            raw = base64.b64decode(content_base64, validate=True)
+            raw = base64.b64decode(blob, validate=True)
         except ValueError as exc:
             raise ToolError(f"content_base64 is not valid base64: {exc}") from exc
         if len(raw) > MAX_FILE_BYTES:
             raise ToolError(f"{filename} is {len(raw)} bytes; the limit is {MAX_FILE_BYTES} bytes")
+        # createTaskFile requires the task's project_id (used for the permission check).
+        project_id = int(kb.get_task(task_id)["project_id"])
         file_id = kb.require(
-            kb.call("createTaskFile", task_id=task_id, filename=filename, blob=content_base64),
+            kb.call(
+                "createTaskFile",
+                project_id=project_id,
+                task_id=task_id,
+                filename=filename,
+                blob=blob,
+            ),
             "createTaskFile",
         )
         return {

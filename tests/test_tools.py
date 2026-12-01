@@ -184,15 +184,36 @@ def test_get_task_includes_context(fake):
 
 
 def test_add_attachment(fake):
+    fake.on("getTask", task(5, project_id="3"))
     fake.on("createTaskFile", 12)
     content = base64.b64encode(b"hello").decode()
     result = call(fake, "add_attachment", task_id=5, filename="notes.txt", content_base64=content)
     assert dict(fake.calls)["createTaskFile"] == {
+        "project_id": 3,
         "task_id": 5,
         "filename": "notes.txt",
         "blob": content,
     }
     assert result.data == {"file_id": 12, "task_id": 5, "name": "notes.txt", "size_bytes": 5}
+
+
+def test_add_attachment_accepts_line_wrapped_base64(fake):
+    fake.on("getTask", task(5))
+    fake.on("createTaskFile", 13)
+    data = bytes(range(256)) * 2
+    flat = base64.b64encode(data).decode()
+    wrapped = "\n".join(flat[i : i + 76] for i in range(0, len(flat), 76)) + "\n"
+    result = call(fake, "add_attachment", task_id=5, filename="d.bin", content_base64=wrapped)
+    assert dict(fake.calls)["createTaskFile"]["blob"] == flat
+    assert result.data["size_bytes"] == len(data)
+
+
+def test_add_attachment_unknown_task(fake):
+    fake.on("getTask", None)
+    content = base64.b64encode(b"hello").decode()
+    with pytest.raises(ToolError, match="Task 99 failed or was not found"):
+        call(fake, "add_attachment", task_id=99, filename="a.txt", content_base64=content)
+    assert "createTaskFile" not in fake.methods()
 
 
 def test_add_attachment_rejects_bad_base64(fake):
