@@ -1,6 +1,6 @@
-<img src="docs/logo.svg" alt="" width="96" align="right">
 
-# Kanboard MCP Server
+
+# **Kanboard MCP Server** <img src="docs/logo.svg" alt="" width="72" align="none">
 
 [![M8ven Score](https://m8ven.ai/badge/mcp/b-ak-kanboard-mcp-server-q44d8c?v=1bbd095754e24dd0ddefcab271346d13)](https://m8ven.ai/mcp/b-ak-kanboard-mcp-server-q44d8c?s=readme)
 [![Kanboard MCP server](https://mcprush.com/badge/b-ak-kanboard-mcp/card.svg)](https://mcprush.com/to/b-ak-kanboard-mcp?ref=badge)
